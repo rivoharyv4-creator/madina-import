@@ -78,7 +78,7 @@ class DashboardController extends Controller
             'counts' => [
                 'orders' => DB::table('orders')->whereNotIn('status', ['livre', 'cloture', 'annule'])->count(),
                 'delivered' => DB::table('orders')->where('status', 'livre')->count(),
-                'quotes' => DB::table('quotes')->where('status', 'envoye')->count(),
+                'quotes' => DB::table('quotes')->whereNull('deleted_at')->where('status', 'envoye')->count(),
                 'shipments' => DB::table('shipments')->where('status', 'en_transit')->count(),
                 'lowStock' => DB::table('inventory_products')->whereColumn('quantity', '<=', 'alert_threshold')->count(),
             ],

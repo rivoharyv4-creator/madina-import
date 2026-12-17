@@ -65,6 +65,7 @@ Route::middleware(['auth', 'backoffice.account'])->group(function () {
     Route::patch('/modules/commandes/{id}/tracking', [OrderTrackingController::class, 'toggle'])->middleware('module.access:commandes')->whereNumber('id')->name('orders.tracking.toggle');
     Route::put('/modules/{module}/{id}', [ModuleController::class, 'update'])->middleware('module.access')->whereNumber('id')->name('modules.update');
     Route::delete('/modules/employes/{id}', [ModuleController::class, 'destroyEmployee'])->middleware('module.access:employes')->whereNumber('id')->name('employees.destroy');
+    Route::delete('/modules/{module}/{id}', [ModuleController::class, 'destroy'])->middleware('module.access')->whereNumber('id')->name('modules.destroy');
     Route::get('/modules/{module}/export', [ModuleController::class, 'export'])->middleware('module.access')->name('modules.export');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

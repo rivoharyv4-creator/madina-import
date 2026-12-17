@@ -319,6 +319,50 @@ class ModuleController extends Controller
         return redirect()->route('modules.index', 'employes')->with('success', 'Employé retiré de l’entreprise. Son historique salarial est conservé.');
     }
 
+    public function destroy(Request $request, string $module, int $id)
+    {
+        abort_unless(in_array($module, ['commandes', 'factures'], true), 404);
+        $config = $this->config($module);
+
+        DB::transaction(function () use ($request, $module, $id, $config) {
+            $query = DB::table($config['table'])->where('id', $id)->lockForUpdate();
+            if (DB::getSchemaBuilder()->hasColumn($config['table'], 'deleted_at')) {
+                $query->whereNull('deleted_at');
+            }
+            $record = $query->first();
+            abort_unless($record, 404);
+
+            if ($module === 'factures' && DB::table('client_payments')->where('invoice_id', $id)->exists()) {
+                throw ValidationException::withMessages(['delete' => 'Cette facture comporte des paiements. Supprimez ou réaffectez ces paiements avant la facture.']);
+            }
+            if ($module === 'commandes') {
+                foreach (['invoices', 'client_payments', 'supplier_payment_allocations', 'shipments', 'expenses', 'delivery_notes', 'payment_submissions'] as $relatedTable) {
+                    if (DB::table($relatedTable)->where('order_id', $id)->exists()) {
+                        throw ValidationException::withMessages(['delete' => 'Cette commande possède des factures, paiements ou autres opérations liées. Supprimez ou réaffectez-les avant la commande.']);
+                    }
+                }
+                if ($record->user_id !== null && $record->payment_status === 'confirmed') {
+                    throw ValidationException::withMessages(['delete' => 'Une commande web confirmée ne peut pas être supprimée depuis cette liste.']);
+                }
+                $items = DB::table('order_items')->where('order_id', $id)->get();
+                $this->syncOrderStock($items, $record->user_id === null && $this->orderUsesStock($record->status), [], false, $request->user()->id, $record->number);
+            }
+            DB::table($config['table'])->where('id', $id)->delete();
+            DB::table('audit_logs')->insert([
+                'user_id' => $request->user()->id,
+                'event' => $module.'.supprime',
+                'auditable_type' => $config['table'],
+                'auditable_id' => $id,
+                'old_values' => $this->auditJson($record),
+                'new_values' => null,
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('modules.index', $module)->with('success', $config['title'].' : enregistrement supprimé.');
+    }
+
     public function store(StoreModuleRequest $request, string $module, NumberSequenceService $numbers, BusinessCalculator $calculator, MadinaRevenueCalculator $revenueCalculator)
     {
         $data = $request->validated();

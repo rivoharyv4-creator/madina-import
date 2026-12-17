@@ -173,7 +173,7 @@ class ModuleCreationTest extends TestCase
     public function test_delete_action_is_not_available(): void
     {
         $client=DB::table('clients')->first();
-        $this->actingAs($this->manager)->delete("/modules/clients/{$client->id}")->assertMethodNotAllowed();
+        $this->actingAs($this->manager)->delete("/modules/clients/{$client->id}")->assertNotFound();
         $this->assertDatabaseHas('clients',['id'=>$client->id,'deleted_at'=>null]);
     }
 
